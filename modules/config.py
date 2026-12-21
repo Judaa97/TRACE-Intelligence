@@ -4,9 +4,16 @@ Central configuration for TRACE Intelligence.
 
 import os
 
+from dotenv import load_dotenv
+
+
+# Load environment variables from the project's .env file.
+load_dotenv()
+
+
 def get_int_setting(name: str, default: int) -> int:
     """
-    Reads an intger configuration value from environment variables.
+    Reads an integer configuration value from environment variables.
     Uses the default value if the variable is not configured.
     """
 
@@ -30,6 +37,7 @@ def get_int_setting(name: str, default: int) -> int:
 
     return parsed_value
 
+
 # Maximum number of unique IP addresses automatically analyzed
 # during a single domain investigation.
 MAX_IP_ANALYSES_PER_DOMAIN = get_int_setting(
@@ -37,11 +45,13 @@ MAX_IP_ANALYSES_PER_DOMAIN = get_int_setting(
     20
 )
 
-# Maximum time in seconds to wait for external intelligence source.
+
+# Maximum time in seconds to wait for external intelligence sources.
 EXTERNAL_REQUEST_TIMEOUT = get_int_setting(
     "TRACE_EXTERNAL_REQUEST_TIMEOUT",
     10
 )
+
 
 # Maximum time in seconds to wait for RDAP requests.
 RDAP_REQUEST_TIMEOUT = get_int_setting(

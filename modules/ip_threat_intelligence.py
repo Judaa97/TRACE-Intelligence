@@ -2,12 +2,9 @@ import os
 import ipaddress
 import httpx
 
-from dotenv import load_dotenv
 from datetime import datetime, timezone
 
 from modules import config
-
-load_dotenv()
 
 
 def classify_threat_level(score: int | None) -> str:
