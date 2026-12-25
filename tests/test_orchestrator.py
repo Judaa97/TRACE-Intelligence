@@ -169,13 +169,25 @@ def test_start_investigation_handles_domain_failure(monkeypatch):
     assert len(result["investigation"]["findings"]) == 0
 
 
-def test_start_investigation_reports_unimplemented_email():
+def test_start_investigation_reports_email_analysis_failure(monkeypatch):
+    fake_analysis = {
+        "success": False,
+        "email": "test@example.com",
+        "error": "Email analysis failed."
+    }
+
+    monkeypatch.setattr(
+        orchestrator,
+        "analyze_email_address",
+        lambda email: fake_analysis
+    )
+
     result = orchestrator.start_investigation("test@example.com")
 
     assert result["success"] is False
     assert result["entity"]["entity_type"] == "email"
-    assert "not implemented" in result["error"]
-
+    assert result["analysis"]["success"] is False
+    assert result["analysis"]["error"] == "Email analysis failed."
 
 def test_start_investigation_handles_username(monkeypatch):
     fake_analysis = {
@@ -646,3 +658,72 @@ def test_domain_investigation_uses_configures_ip_limit(monkeypatch):
     assert len(analyzed_ips) == 3
     assert result["ip_analysis_limit"] == 3
     assert result["ip_addresses_skipped"] == 2
+
+
+def test_start_investigation_handles_email(monkeypatch):
+    fake_analysis = {
+        "success": True,
+        "email": "user@example.com",
+        "domain": "example.com",
+        "analysis": {
+            "success": True,
+            "domain": "example.com",
+            "source": "DNS resolver",
+            "analyzed_at": "2026-12-25T10:00:00+00:00",
+            "mx": {
+                "success": True,
+                "records": ["10 mail.example.com"],
+                "configured": True
+            },
+            "spf": {
+                "success": True,
+                "records": ["v=spf1 -all"],
+                "configured": True
+            },
+            "dmarc": {
+                "success": True,
+                "records": ["v=DMARC1; p=reject"],
+                "configured": True
+            }
+        }
+    }
+
+    monkeypatch.setattr(
+        orchestrator,
+        "analyze_email_address",
+        lambda email: fake_analysis
+    )
+
+    result = orchestrator.start_investigation(
+        "user@example.com"
+    )
+
+    assert result["success"] is True
+    assert result["entity"]["entity_type"] == "email"
+    assert result["entity"]["entity_value"] == "user@example.com"
+    assert len(result["investigation"]["findings"]) == 3
+    assert result["summary"]["finding_count"] == 3
+
+
+def test_start_investigation_handles_email_analysis_failure(monkeypatch):
+    fake_analysis = {
+        "success": False,
+        "email": "user@example.com",
+        "error": "Email analysis failed."
+    }
+
+    monkeypatch.setattr(
+        orchestrator,
+        "analyze_email_address",
+        lambda email: fake_analysis
+    )
+
+    result = orchestrator.start_investigation(
+        "user@example.com"
+    )
+
+    assert result["success"] is False
+    assert result["entity"]["entity_type"] == "email"
+    assert result["analysis"]["success"] is False
+    assert result["analysis"]["error"] == "Email analysis failed."
+    assert result["investigation"]["findings"] == []

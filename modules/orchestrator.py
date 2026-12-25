@@ -13,9 +13,11 @@ from modules.domain_intelligence import analyze_domain
 from modules.username_intelligence import analyze_username
 from modules.findings import (
     create_finding,
-    build_username_findings
+    build_username_findings,
+    build_email_findings
 )
 
+from modules.email_intelligence import analyze_email_address
 
 def start_investigation(
         value: str,
@@ -165,6 +167,21 @@ def start_investigation(
                 continue
 
             findings.extend(ip_analysis.get("findings", []))
+
+    elif entity_type == "email":
+        analysis = analyze_email_address(entity_value)
+
+        if not analysis.get("success"):
+            return {
+                "success": False,
+                "investigation": investigation,
+                "entity": entity,
+                "entities": entities,
+                "analysis": analysis,
+                "classification": classification
+            }
+
+        findings = build_email_findings(analysis)
 
     elif entity_type == "username":
         analysis = analyze_username(entity_value)

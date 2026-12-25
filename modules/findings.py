@@ -265,3 +265,107 @@ def build_username_findings(analysis: dict) -> list:
         )
 
     return findings
+
+def build_email_findings(analysis: dict) -> list:
+    """
+    Converts email DNS analysis results into TRACE findings.
+
+    Records successful DNS observations only.
+    Missing records are observations, not proof that
+    an email address or mail service does not exist.
+    """
+
+    findings = []
+
+    if not isinstance(analysis, dict):
+        return findings
+
+    if not analysis.get("success"):
+        return findings
+
+    email = analysis.get("email")
+    email_analysis = analysis.get("analysis")
+
+    if not email or not isinstance(email_analysis, dict):
+        return findings
+
+    if not email_analysis.get("success"):
+        return findings
+
+    observed_at = email_analysis.get("analyzed_at")
+    source = email_analysis.get("source", "DNS resolver")
+
+    record_types = [
+        {
+            "key": "mx",
+            "finding_type": "email_mx",
+            "configured_title": "Email MX records found",
+            "missing_title": "No email MX records found",
+            "description_name": "MX"
+        },
+        {
+            "key": "spf",
+            "finding_type": "email_spf",
+            "configured_title": "SPF record found",
+            "missing_title": "No SPF record found",
+            "description_name": "SPF"
+        },
+        {
+            "key": "dmarc",
+            "finding_type": "email_dmarc",
+            "configured_title": "DMARC record found",
+            "missing_title": "No DMARC record found",
+            "description_name": "DMARC"
+        }
+    ]
+
+    for record_type in record_types:
+        key = record_type["key"]
+        result = email_analysis.get(key)
+
+        if not isinstance(result, dict):
+            continue
+
+        if not result.get("success"):
+            continue
+
+        records = result.get("records", [])
+
+        if not isinstance(records, list):
+            continue
+
+        configured = result.get("configured")
+
+        if configured is None:
+            configured = bool(records)
+
+        if configured:
+            title = record_type["configured_title"]
+            record_description = ", ".join(records)
+        else:
+            title = record_type["missing_title"]
+            record_description = "No matching DNS record was returned."
+
+        description = (
+            f"{record_type['description_name']} DNS analysis "
+            f"for email domain '{email.rsplit('@', 1)[1]}'. "
+            f"{record_description} "
+            f"This is a technical DNS observation and does not "
+            f"verify the existence or ownership of the email address."
+        )
+
+        findings.append(
+            create_finding(
+                entity_type="email",
+                entity_value=email,
+                finding_type=record_type["finding_type"],
+                title=title,
+                description=description,
+                source=source,
+                evidence_type="direct_observation",
+                observed_at=observed_at,
+                severity_score=0
+            )
+        )
+
+    return findings
