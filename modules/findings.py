@@ -191,3 +191,77 @@ def build_ip_findings(analysis: dict) -> list:
             )
 
     return findings
+
+def build_username_findings(analysis: dict) -> list:
+    """
+    Converts username intelligence results into TRACE findings.
+
+    HTTP responses are recorded as observations.
+    A possible profile match is not pfoor of identity.
+    """
+
+    findings = []
+
+    if not isinstance(analysis, dict):
+        return findings
+
+    username = analysis.get("username")
+
+    if not username:
+        return findings
+
+    results = analysis.get("results") or []
+
+    if not isinstance(results, list):
+        return findings
+
+    for result in results:
+        if not isinstance(result, dict):
+            continue
+
+        # Only record actual HTTP responses.
+        if not result.get("success"):
+            continue
+
+        http_status = result.get("http_status")
+        profile_url = result.get("profile_url")
+        provider_name = result.get("provider_name")
+        status = result.get("status")
+
+        if http_status is None or not profile_url or not provider_name:
+            continue
+
+        if status == "possible_match":
+            title = "Possible public username profile found"
+
+        elif status == "not_found":
+            title = "Username profile not found"
+
+        else:
+            title = "Username profile check was inconclusive"
+
+        description = (
+            f"{provider_name} returned HTTP status {http_status} "
+            f"when cheking username '{username}'. "
+            f"Result: {status}. "
+            f"This observation does not establish account ownership "
+            f"or the identity of the account holder."
+        )
+
+        findings.append(
+            create_finding(
+                entity_type="username",
+                entity_value=username,
+                finding_type="username_profile_check",
+                title=title,
+                description=description,
+                source=provider_name,
+                source_url=profile_url,
+                evidence_type="direct_observation",
+                observed_at=result.get("checked_at"),
+                confidence=100.0,
+                severity_score=0
+            )
+        )
+
+    return findings

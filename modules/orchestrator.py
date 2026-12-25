@@ -1,3 +1,4 @@
+
 from modules import config
 from modules.input_classifier import classify_input
 from modules.investigation import (
@@ -9,7 +10,11 @@ from modules.investigation import (
 )
 from modules.ip_risk_overview import analyze_ip_risk_overview
 from modules.domain_intelligence import analyze_domain
-from modules.findings import create_finding
+from modules.username_intelligence import analyze_username
+from modules.findings import (
+    create_finding,
+    build_username_findings
+)
 
 
 def start_investigation(
@@ -19,7 +24,7 @@ def start_investigation(
 ) -> dict:
     """
     Starts an investigation based on the detected input type.
-    Supports IP addresses and domains.
+    Supports IP addresses, domains and usernames.
     """
 
     classification = classify_input(value)
@@ -161,6 +166,21 @@ def start_investigation(
 
             findings.extend(ip_analysis.get("findings", []))
 
+    elif entity_type == "username":
+        analysis = analyze_username(entity_value)
+
+        if not analysis.get("success"):
+            return {
+                "success": False,
+                "investigation": investigation,
+                "entity": entity,
+                "entities": entities,
+                "analysis": analysis,
+                "classification": classification
+            }
+
+        findings = build_username_findings(analysis)
+
     else:
         return {
             "success": False,
@@ -189,8 +209,16 @@ def start_investigation(
         "analysis": analysis,
         "ip_analyses": ip_analyses,
         "ip_analysis_errors": ip_analysis_errors,
-        "ip_analysis_limit": ip_analysis_limit if classification["type"] == "domain" else None,
-        "ip_addresses_skipped": ip_addresses_skipped if classification["type"] == "domain" else 0,
+        "ip_analysis_limit": (
+            ip_analysis_limit
+            if classification["type"] == "domain"
+            else None
+        ),
+        "ip_addresses_skipped": (
+            ip_addresses_skipped
+            if classification["type"] == "domain"
+            else 0
+        ),
         "summary": generate_investigation_summary(investigation)
     }
 

@@ -177,13 +177,69 @@ def test_start_investigation_reports_unimplemented_email():
     assert "not implemented" in result["error"]
 
 
-def test_start_investigation_reports_unimplemented_username():
+def test_start_investigation_handles_username(monkeypatch):
+    fake_analysis = {
+        "success": True,
+        "username": "test_username",
+        "providers_checked": 2,
+        "possible_matches": 1,
+        "results": [
+            {
+                "success": True,
+                "provider": "github",
+                "provider_name": "GitHub",
+                "profile_url": "https://github.com/test_username",
+                "http_status": 200,
+                "status": "possible_match",
+                "checked_at": "2026-12-25T10:00:00+00:00"
+            },
+            {
+                "success": True,
+                "provider": "gitlab",
+                "provider_name": "GitLab",
+                "profile_url": "https://gitlab.com/test_username",
+                "http_status": 404,
+                "status": "not_found",
+                "checked_at": "2026-12-25T10:00:00+00:00"
+            }
+        ]
+    }
+
+    monkeypatch.setattr(
+        orchestrator,
+        "analyze_username",
+        lambda username: fake_analysis
+    )
+
+    result = orchestrator.start_investigation("test_username")
+
+    assert result["success"] is True
+    assert result["entity"]["entity_type"] == "username"
+    assert result["entity"]["entity_value"] == "test_username"
+    assert len(result["investigation"]["findings"]) == 2
+    assert result["summary"]["finding_count"] == 2
+    assert result["analysis"]["providers_checked"] == 2
+
+def test_start_investigation_handles_username_analysis_failure(monkeypatch):
+    fake_analysis = {
+        "success": False,
+        "username": "test_username",
+        "error": "Username analysis failed."
+    }
+
+    monkeypatch.setattr(
+        orchestrator,
+        "analyze_username",
+        lambda username: fake_analysis
+    )
+
     result = orchestrator.start_investigation("test_username")
 
     assert result["success"] is False
     assert result["entity"]["entity_type"] == "username"
-    assert "not implemented" in result["error"]
-
+    assert result["analysis"]["success"] is False
+    assert result["analysis"]["error"] == "Username analysis failed."
+    assert result["investigation"]["findings"] == []
 
 def test_domain_investigation_creates_ip_entities(monkeypatch):
     monkeypatch.setattr(

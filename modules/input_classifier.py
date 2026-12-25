@@ -5,9 +5,16 @@ import re
 
 def classify_input(value: str) -> dict:
     """
-    Tunnistaa hakusyötteen tyypin:
-    username, email, ip, domain tai unknown.
+    Classifies search input as:
+    username, email, ip, domain or unknown.
     """
+
+    if not isinstance(value, str):
+        return {
+            "type": "unknown",
+            "valid": False,
+            "message": "Search input must be a string."
+        }
 
     value = value.strip()
 
@@ -18,28 +25,36 @@ def classify_input(value: str) -> dict:
             "message": "Search input cannot be empty."
         }
 
-    # IP-osoitteen tunnistus
+    # IP address identification
     try:
         ipaddress.ip_address(value)
+
         return {
             "type": "ip",
             "valid": True,
             "value": value
         }
+
     except ValueError:
         pass
 
-    # Sähköpostiosoitteen tunnistus
+    # Email address identification
     email_pattern = r"^[^@\s]+@[^@\s]+\.[^@\s]+$"
 
-    if re.match(email_pattern, value):
+    if re.fullmatch(email_pattern, value):
+        local_part, domain_part = value.rsplit("@", 1)
+
+        normalized_email = (
+            f"{local_part}@{domain_part.lower()}"
+        )
+
         return {
             "type": "email",
             "valid": True,
-            "value": value
+            "value": normalized_email
         }
 
-    # Verkkotunnuksen tunnistus
+    # Domain identification
     domain_pattern = (
         r"^(?=.{1,253}$)"
         r"(?:[a-zA-Z0-9]"
@@ -47,17 +62,17 @@ def classify_input(value: str) -> dict:
         r"[a-zA-Z]{2,63}$"
     )
 
-    if re.match(domain_pattern, value):
+    if re.fullmatch(domain_pattern, value):
         return {
             "type": "domain",
             "valid": True,
             "value": value.lower()
         }
 
-    # Käyttäjätunnuksen tunnistus
+    # Username identification
     username_pattern = r"^[a-zA-Z0-9_.-]{2,50}$"
 
-    if re.match(username_pattern, value):
+    if re.fullmatch(username_pattern, value):
         return {
             "type": "username",
             "valid": True,
